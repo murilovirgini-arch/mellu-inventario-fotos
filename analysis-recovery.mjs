@@ -21,7 +21,7 @@ export async function postAnalysis(payload,{fetchImpl=fetch,wait=sleep,onRetry=(
    }
    if(!response.ok){
     const error=new Error(result?.error||(transient.has(response.status)?"O serviço demorou para responder. Suas fotos foram preservadas.":"Não foi possível concluir esta leitura."));
-    error.retryable=transient.has(response.status)||result?.retryable===true;
+    error.retryable=result?.retryable===false?false:transient.has(response.status)||result?.retryable===true;
     const after=Number(response.headers?.get("Retry-After"));error.delay=Number.isFinite(after)&&after>0?Math.min(after*1000,10000):null;
     throw error;
    }

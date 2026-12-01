@@ -40,3 +40,12 @@ test("describes a persistent browser load error and keeps retries bounded",async
  }}),/A conexão foi interrompida.*As fotos continuam aqui/);
  assert.equal(calls,3);
 });
+
+test("does not retry provider authorization errors even on a gateway response",async()=>{
+ let calls=0;
+ await assert.rejects(postAnalysis({}, {...opts,fetchImpl:async()=>{
+  calls++;
+  return Response.json({error:"O serviço de IA recusou a autorização de acesso.",retryable:false,code:"ai_authorization"},{status:502});
+ }}),/autorização/);
+ assert.equal(calls,1);
+});
