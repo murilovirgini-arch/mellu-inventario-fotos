@@ -8,7 +8,7 @@ const prompt="A loja se chama MELLU e coloca etiquetas de preço próprias nas e
 const fastPrompt=prompt+" Inclua também brand_complete (booleano). Para brand, copie somente o logotipo inteiro: se o começo ou o fim da palavra estiver cortado, oculto pela curvatura ou sem leitura segura, use brand=null e brand_complete=false. Quando o logotipo estiver inteiro, brand_complete=true. Inclua sufixos do próprio logotipo, como PRO. Não complete a marca por semelhança ou memória.";
 async function readLabelTogether(images,model){
  const direct=process.env.MELLU_GEMINI_API_KEY;
- const ai=new GoogleGenAI(direct?{apiKey:direct,httpOptions:{baseUrl:"https://generativelanguage.googleapis.com"}}:{});
+ const ai=new GoogleGenAI(direct?{apiKey:direct,httpOptions:{baseUrl:"https://generativelanguage.googleapis.com",timeout:20000}}:{httpOptions:{timeout:20000}});
  images=prepareLabelImages(images);
  const instruction="Todas as fotos são ângulos do MESMO produto. Combine as partes visíveis. A marca pode aparecer distorcida numa face e estar inteira em outra: use a face em que o logotipo aparece por inteiro. Para o nome, priorize o título comercial completo no painel frontal, preservando a linha. Não troque o nome do produto por slogan como EPILAÇÃO PROFISSIONAL. "+fastPrompt;
  const r=await ai.models.generateContent({model,contents:[{role:"user",parts:[{text:instruction},...images.map(img=>({inlineData:img}))]}],config:{responseMimeType:"application/json",temperature:0,thinkingConfig:{thinkingLevel:"minimal"},mediaResolution:"MEDIA_RESOLUTION_HIGH"}});
@@ -18,7 +18,7 @@ async function readLabelTogether(images,model){
 }
 async function recoverBarcode(images,model){
  const direct=process.env.MELLU_GEMINI_API_KEY;
- const ai=new GoogleGenAI(direct?{apiKey:direct,httpOptions:{baseUrl:"https://generativelanguage.googleapis.com"}}:{});
+ const ai=new GoogleGenAI(direct?{apiKey:direct,httpOptions:{baseUrl:"https://generativelanguage.googleapis.com",timeout:20000}}:{httpOptions:{timeout:20000}});
  const r=await ai.models.generateContent({model,contents:[{role:"user",parts:[{text:"Leia SOMENTE os números impressos junto ao código de barras nestas fotos do MESMO produto. O código pode estar na vertical, de lado ou invertido: interprete a orientação da impressão antes de transcrever. Inclua o primeiro dígito, que pode ficar separado à esquerda das barras, e o último dígito à direita. Responda JSON {\"barcode\":string ou null}. Copie TODOS os dígitos claramente visíveis em ordem; não invente, não calcule nem complete dígitos ausentes. Não use CÓD., REF., SKU, lote ou o código interno como código de barras. Se não houver número completo legível, use null."},...images.map(inlineData=>({inlineData}))]}],config:{responseMimeType:"application/json",temperature:0,...(model.includes("flash-lite")?{thinkingConfig:{thinkingLevel:"minimal"},mediaResolution:"MEDIA_RESOLUTION_HIGH"}:{})}});
  const result=parseGeminiJSON(r.text);
  return barcodeDigits(result?.barcode);
@@ -51,7 +51,7 @@ export default async(req,context)=>{
   const images=body.images.map(imageData);
   if(images.some(x=>!x||x.data.length>200000))throw Error("Foto inválida ou muito grande.");
   const direct=process.env.MELLU_GEMINI_API_KEY;
-  const ai=new GoogleGenAI(direct?{apiKey:direct,httpOptions:{baseUrl:"https://generativelanguage.googleapis.com"}}:{});
+  const ai=new GoogleGenAI(direct?{apiKey:direct,httpOptions:{baseUrl:"https://generativelanguage.googleapis.com",timeout:20000}}:{httpOptions:{timeout:20000}});
   if(probe&&body.joint===true){
    const result=await readLabelTogether(images,model);
    const decoded=[...new Set(images.map(img=>decodePhotoEAN(Buffer.from(img.data,"base64"),img.mimeType)).filter(Boolean))];
