@@ -11,7 +11,7 @@ function setup(original='05/2029',name='Teste'){
  const ctx=vm.createContext({Response,Date,JSON,Object,Number,String,Buffer,AbortSignal,process:{env:{}},identifierForSave,originOK:()=>true,json:(d,s=200)=>Response.json(d,{status:s}),storeFor:()=>({get:async k=>values.get(k)||null,setJSON:async(k,v)=>values.set(k,structuredClone(v))}),fetch:async(url,init)=>{const body=JSON.parse(init.body);sent.push(body);return Response.json({ok:true,request_id:body.request_id,pagina1:true,historico:true});}});
  vm.runInContext(serverSource,ctx);
  const payload={analysis_id,request_id,barcode:'7908832601576',product_name:'Teste',quantity:0,location:'TESTE'};
- return {payload,sent,values,run:async extra=>{const r=await ctx.handler({method:'POST',json:async()=>({...payload,...extra})},{});return {status:r.status,...await r.json()};}};
+ return {payload,sent,values,ctx,run:async extra=>{const r=await ctx.handler({method:'POST',json:async()=>({...payload,...extra})},{});return {status:r.status,...await r.json()};}};
 }
 for(const [label,original,extra,expected] of [
  ['manual when OCR is empty','',{validity:'12/2028'},'12/2028'],
@@ -51,4 +51,19 @@ test('partial analysis rejects an omitted or blank manual name and saves the edi
  assert.equal(s.sent[0].nome,'Payot · Gloss 3D · 6 ml');
  assert.equal(s.sent[0].codigo,'7908832601576');
  assert.equal(s.sent[0].validade,'12/2027');
+});
+
+test('a Sheets timeout leaves a recoverable pending record and a retry confirms the same request',async()=>{
+ const s=setup();
+ const originalFetch=s.ctx.fetch;
+ s.ctx.fetch=async()=>{throw new DOMException('timed out','TimeoutError');};
+ const first=await s.run({});
+ assert.equal(first.status,503);
+ assert.match(first.error,/guardada.*reenviada/);
+ const key=[...s.values.keys()].find(k=>k.startsWith('products/'));
+ assert.equal(s.values.get(key).status,'pending');
+ s.ctx.fetch=originalFetch;
+ assert.equal((await s.run({})).status,200);
+ assert.equal(s.values.get(key).status,'confirmed');
+ assert.equal(s.sent.length,1);
 });
