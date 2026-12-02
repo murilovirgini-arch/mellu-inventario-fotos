@@ -36,3 +36,22 @@ test('allows explicitly marked internal identifiers without calling them GTINs',
  assert.deepEqual(identifierForSave({barcode:'036000291452'}),{identifier:'036000291452',barcode:'036000291452',internal_code:'',barcode_status:'validated'});
  assert.equal(identifierForSave({barcode:'4006381333932'}).identifier,'');
 });
+
+test('store sticker cannot replace the product brand or name across cached photo readings',()=>{
+ const p=mergeReadings([
+  {brand:'MELLU COSMÉTICOS',name:'MELLU',specifications:'Mellu'},
+  {brand:'PAYOT',name:'Gloss Labial 3D',specifications:'Algodão doce',content:'6 ml'},
+  {barcode:'7898936910530',validity:'12/2027'}
+ ]);
+ assert.equal(p.name,'PAYOT · Gloss Labial 3D · Algodão doce · 6 ml');
+ assert.equal(p.barcode,'7898936910530');
+ assert.equal(p.validity,'12/2027');
+});
+test('removes store label from combined description fields without removing actual product words',()=>{
+ const p=mergeReadings([{brand:'MelLu Cosméticos · Ruby Rose',name:'MELLU · Batom líquido',specifications:'Mellu | Nude',content:'4 ml'}]);
+ assert.equal(p.name,'Ruby Rose · Batom líquido · Nude · 4 ml');
+ assert.equal(mergeReadings([{brand:'Mellusia',name:'Batom'}]).name,'Mellusia · Batom');
+});
+test('a sticker alone requires another photo instead of naming the product after the store',()=>{
+ assert.throws(()=>mergeReadings([{brand:'MELLU',name:'MELLU COSMÉTICOS'}]),/nome.*foto/i);
+});
