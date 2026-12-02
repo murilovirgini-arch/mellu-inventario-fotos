@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFile} from 'node:fs/promises';
+import {mergeReadings} from '../lib/recognition.mjs';
+
+test('partial extraction keeps identifiers, expiry and other text while requiring a manual name',()=>{
+ const p=mergeReadings([{brand:'PAYOT',content:'6 ml'},{barcode:'7908832601576',internal_code:'REF-20',validity:'12/2027'}]);
+ assert.equal(p.name,'');
+ assert.equal(p.requires_manual_name,true);
+ assert.equal(p.partial_description,'PAYOT · 6 ml');
+ assert.equal(p.barcode,'7908832601576');
+ assert.equal(p.internal_code,'REF-20');
+ assert.equal(p.validity,'12/2027');
+});
+
+test('the form blocks saving until the empty name is edited and blocks again if it is cleared',async()=>{
+ const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
+ const fields=new Map();
+ const $=id=>{
+  if(!fields.has(id))fields.set(id,{value:'',attributes:{},listeners:{},setAttribute(k,v){this.attributes[k]=v;},addEventListener(k,v){this.listeners[k]=v;}});
+  return fields.get(id);
+ };
+ const ctx=vm.createContext({$,reading:{product:{name:'',requires_manual_name:true,partial_description:'PAYOT · 6 ml'}},processing:false,saving:false,storageBroken:false,photos:['photo']});
+ vm.runInContext(app.slice(app.indexOf('function updateControls()'),app.indexOf('function invalidate()')),ctx);
+ vm.runInContext(app.split('\n').find(line=>line.startsWith('$("productName").addEventListener')),ctx);
+ ctx.updateControls();
+ assert.equal($('save').disabled,true);
+ assert.equal($('nameWarning').hidden,false);
+ assert.match($('nameWarning').textContent,/PAYOT · 6 ml/);
+ $('productName').value='Payot · Gloss Labial · 6 ml';
+ $('productName').listeners.input();
+ assert.equal($('save').disabled,false);
+ assert.equal($('nameWarning').hidden,true);
+ $('productName').value='   ';
+ $('productName').listeners.input();
+ assert.equal($('save').disabled,true);
+ assert.equal($('productName').attributes['aria-invalid'],'true');
+});

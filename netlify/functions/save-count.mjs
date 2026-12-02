@@ -16,7 +16,8 @@ export default async(req,context)=>{
  if(!chosen.identifier)throw Error(chosen.barcode_status==="invalid"?"Código EAN/UPC inválido. Corrija os dígitos ou informe o código interno do produto.":"Informe um EAN/UPC válido ou um código interno para identificar o produto.");
  if(Object.hasOwn(d,"validity")&&(typeof d.validity!=="string"||d.validity.length>120))throw Error("Validade inválida.");
  const validity=Object.hasOwn(d,"validity")?d.validity.trim():String(analysis.product.validity||"");
- const product={...analysis.product,...chosen,validity,name:String(d.product_name||analysis.product.name||"").trim().slice(0,300)};
+ if(analysis.product.requires_manual_name&&(typeof d.product_name!=="string"||!d.product_name.trim()))throw Error("Digite o nome do produto manualmente antes de salvar.");
+ const product={...analysis.product,...chosen,requires_manual_name:false,validity,name:String(d.product_name||analysis.product.name||"").trim().slice(0,300)};
  if(!product.name)throw Error("Informe o nome do produto antes de salvar.");
  const key="products/"+encodeURIComponent(chosen.identifier)+"/"+d.request_id;
  const old=await store.get(key,{type:"json"});

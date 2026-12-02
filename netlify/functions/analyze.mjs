@@ -129,12 +129,17 @@ export default async(req,context)=>{
     corrected=await readLabelTogether(images,model);
     await store.setJSON(key,corrected);
    }
-   product.name=mergeReadings([{...corrected,barcode:product.barcode,validity:product.validity,barcode_conflict:false}]).name;
+   const correctedProduct=mergeReadings([{...corrected,barcode:product.barcode,validity:product.validity,barcode_conflict:false}]);
+   if(correctedProduct.name){
+    product.name=correctedProduct.name;
+    product.requires_manual_name=false;
+    product.partial_description="";
+   }
   }
  }
  ids=[...new Set(ids)];
  await store.setJSON("analyses/"+analysis_id,{product,photos:ids,model,created_at:new Date().toISOString()});
- return json({analysis_id,model,product,warnings:product.validity?[]:["Validade não legível. Acrescente uma foto da validade se ela estiver na embalagem."]});
+ return json({analysis_id,model,product,warnings:[...(product.requires_manual_name?["Nome não identificado. Digite o nome do produto para liberar o salvamento."]:[]),...(product.validity?[]:["Validade não legível. Acrescente uma foto da validade se ela estiver na embalagem."])]});
   }catch(e){
  console.error("analysis",e.message);
  let upstreamStatus=Number(e.status??e.statusCode??e.response?.status??e.code);

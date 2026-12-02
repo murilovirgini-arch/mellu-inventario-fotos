@@ -52,6 +52,8 @@ test('removes store label from combined description fields without removing actu
  assert.equal(p.name,'Ruby Rose · Batom líquido · Nude · 4 ml');
  assert.equal(mergeReadings([{brand:'Mellusia',name:'Batom'}]).name,'Mellusia · Batom');
 });
-test('a sticker alone requires another photo instead of naming the product after the store',()=>{
- assert.throws(()=>mergeReadings([{brand:'MELLU',name:'MELLU COSMÉTICOS'}]),/nome.*foto/i);
+test('a sticker alone requires a manual product name',()=>{
+ const p=mergeReadings([{brand:'MELLU',name:'MELLU COSMÉTICOS'}]);
+ assert.equal(p.name,'');
+ assert.equal(p.requires_manual_name,true);
 });
